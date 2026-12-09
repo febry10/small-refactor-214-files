@@ -12,10 +12,14 @@ the scale of 214 files, in the exact voice of a commit subject line.
 Python standard library only, deterministic, no network access.
 """
 
+import hashlib
 import os
 import sys
 
 LINE = "refactor: fixed one typo, 214 files had opinions"
+
+# sha256 of the exact bytes entry.txt must contain (LINE + one newline).
+EXPECTED_SHA256 = "39cb8d09b8a335102ba40b045f87f65d9b55d4d069eb26dd4c7a582f07490548"
 
 
 def main() -> int:
@@ -50,6 +54,14 @@ def main() -> int:
         return 1
     if not 1 <= len(written.rstrip("\n")) <= 140:
         print("error: verified entry length out of range", file=sys.stderr)
+        return 1
+
+    # Revision: pin the exact output bytes with a sha256 check, so even a
+    # one-byte drift (encoding, newline, stray space) fails loudly instead
+    # of shipping a subtly different entry.
+    digest = hashlib.sha256(written.encode("utf-8")).hexdigest()
+    if digest != EXPECTED_SHA256:
+        print("error: entry.txt sha256 mismatch: %s" % digest, file=sys.stderr)
         return 1
 
     print("Wrote %d characters to %s" % (len(LINE), output_path))
